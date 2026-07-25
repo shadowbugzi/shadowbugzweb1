@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Pembayaran Member - Firebase Secure</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- FIREBASE SDK (Compat Version untuk Single File) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- NAVBAR -->
+  <nav class="bg-white border-b border-slate-200 px-4 md:px-8 py-4 flex justify-between items-center shadow-sm sticky top-0 z-40">
+    <div class="flex items-center gap-2 font-bold text-indigo-600 text-xl tracking-tight">
+      <i class="fa-solid fa-shield-halved text-2xl"></i>
+      <span>MemberPay</span>
+      <span id="cloudStatusBadge" class="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-normal border">Checking Mode...</span>
+    </div>
+    
+    <div id="navUserArea" class="flex items-center gap-2 md:gap-3">
+      <!-- Diisi dinamis via JS -->
+    </div>
+  </nav>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-grow flex items-center justify-center p-4">
+    
+    <!-- CARD AUTH (LOGIN & REGISTER MEMBER) -->
+    <div id="authCard" class="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden my-6">
+      <div class="flex border-b border-slate-200 bg-slate-50">
+        <button id="tabLogin" onclick="switchAuthTab('login')" class="flex-1 py-3 text-center font-semibold text-indigo-600 border-b-2 border-indigo-600 transition">
+          <i class="fa-solid fa-right-to-bracket mr-1"></i> Masuk
+        </button>
+        <button id="tabRegister" onclick="switchAuthTab('register')" class="flex-1 py-3 text-center font-semibold text-slate-500 hover:text-slate-700 transition">
+          <i class="fa-solid fa-user-plus mr-1"></i> Daftar
+        </button>
+      </div>
+
+      <div class="p-6">
+        <!-- Form Login Member -->
+        <form id="formLogin" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Email Member</label>
+            <input type="email" id="loginEmail" required placeholder="nama@email.com" 
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Kata Sandi</label>
+            <input type="password" id="loginPassword" required placeholder="••••••••" 
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+          </div>
+          <button type="submit" id="btnLoginSubmit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-indigo-200 transition">
+            Masuk Member
+          </button>
+        </form>
+
+        <!-- Form Register Member -->
+        <form id="formRegister" onsubmit="handleRegister(event)" class="space-y-4 hidden">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+            <input type="text" id="regName" required placeholder="Budi Santoso" 
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Nomor WhatsApp</label>
+            <input type="tel" id="regPhone" required placeholder="081234567890" 
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Email</label>
+            <input type="email" id="regEmail" required placeholder="nama@email.com" 
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Kata Sandi</label>
+            <input type="password" id="regPassword" required placeholder="Minimal 6 Karakter" minlength="6"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition">
+          </div>
+          <button type="submit" id="btnRegSubmit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-indigo-200 transition">
+            Buat Akun Member (Aman)
+          </button>
+        </form>
+
+        <div class="mt-6 pt-4 border-t border-slate-100 text-center">
+          <button onclick="openAdminModal()" class="text-xs text-slate-500 hover:text-indigo-600 font-medium transition inline-flex items-center gap-1">
+            <i class="fa-solid fa-lock text-[10px]"></i> Akses Admin Panel (Edit Web & Firebase)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD PEMBAYARAN MEMBER -->
+    <div id="paymentCard" class="max-w-xl w-full bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden hidden my-6">
+      <div class="bg-gradient-to-r from-indigo-600 to-blue-600 p-6 text-white text-center">
+        <h1 class="text-2xl font-bold mb-1">Form Pembayaran</h1>
+        <p class="text-indigo-100 text-sm">Lakukan pembayaran & upload bukti transfer</p>
+      </div>
+
+      <form id="paymentForm" onsubmit="handlePayment(event)" class="p-6 space-y-5">
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex justify-between items-center">
+          <div>
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Produk / Layanan</span>
+            <span class="font-bold text-slate-800 text-base" id="displayProductName">Loading...</span>
+          </div>
+          <span class="text-indigo-600 font-extrabold text-xl" id="displayProductPrice">Rp 0</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 bg-indigo-50/50 p-3.5 rounded-xl text-sm border border-indigo-100">
+          <div>
+            <span class="text-xs text-slate-500 block">Nama Pemesan:</span>
+            <span class="font-semibold text-slate-800" id="payBuyerName">-</span>
+          </div>
+          <div>
+            <span class="text-xs text-slate-500 block">No. WhatsApp:</span>
+            <span class="font-semibold text-slate-800" id="payBuyerPhone">-</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">Catatan Tambahan (Opsional)</label>
+          <textarea id="buyerNote" rows="2" placeholder="Tuliskan catatan tambahan..." 
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none transition"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Metode Pembayaran</label>
+          <div class="grid grid-cols-3 gap-3">
+            <button type="button" onclick="selectPayment('qris')" id="btn-qris" class="payment-option p-3 border-2 border-indigo-600 bg-indigo-50/50 rounded-xl flex flex-col items-center justify-center gap-1 transition">
+              <i class="fa-solid fa-qrcode text-xl text-indigo-600"></i>
+              <span class="text-xs font-bold text-slate-700">QRIS</span>
+            </button>
+            <button type="button" onclick="selectPayment('gopay')" id="btn-gopay" class="payment-option p-3 border-2 border-slate-200 rounded-xl flex flex-col items-center justify-center gap-1 transition">
+              <i class="fa-solid fa-wallet text-xl text-slate-500"></i>
+              <span class="text-xs font-bold text-slate-700">GoPay</span>
+            </button>
+            <button type="button" onclick="selectPayment('dana')" id="btn-dana" class="payment-option p-3 border-2 border-slate-200 rounded-xl flex flex-col items-center justify-center gap-1 transition">
+              <i class="fa-solid fa-mobile-screen text-xl text-slate-500"></i>
+              <span class="text-xs font-bold text-slate-700">DANA</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="paymentDetails" class="bg-indigo-50/40 p-4 rounded-xl border border-indigo-100 text-center">
+          <div id="info-qris" class="space-y-2">
+            <p class="text-xs text-slate-600">Scan QRIS menggunakan e-Wallet / Mobile Banking Anda:</p>
+            <img id="qrisImage" src="" alt="QRIS" class="mx-auto rounded-lg border border-slate-200 shadow-sm max-w-[220px] max-h-[220px] object-contain bg-white p-2">
+          </div>
+          <div id="info-gopay" class="hidden space-y-1">
+            <p class="text-xs text-slate-600">Transfer GoPay ke nomor berikut:</p>
+            <div class="text-lg font-bold text-indigo-600 tracking-wider" id="displayGopay">0812-XXXX-XXXX</div>
+            <p class="text-xs text-slate-500" id="nameGopay">a.n Toko Saya</p>
+          </div>
+          <div id="info-dana" class="hidden space-y-1">
+            <p class="text-xs text-slate-600">Transfer DANA ke nomor berikut:</p>
+            <div class="text-lg font-bold text-indigo-600 tracking-wider" id="displayDana">0812-XXXX-XXXX</div>
+            <p class="text-xs text-slate-500" id="nameDana">a.n Toko Saya</p>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">Upload Bukti Transfer</label>
+          <input type="file" id="transferProof" accept="image/png, image/jpeg, image/jpg" required 
+            class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition cursor-pointer">
+          <p class="text-[11px] text-slate-400 mt-1">*Hanya menerima gambar (.jpg, .png) max 2MB</p>
+        </div>
+
+        <button type="submit" id="submitBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-paper-plane"></i> Kirim Konfirmasi Pembayaran
+        </button>
+      </form>
+    </div>
+
+    <!-- PANEL ADMIN (FIREBASE & WEB SETTINGS) -->
+    <div id="adminPanelCard" class="max-w-2xl w-full bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden hidden my-6">
+      <div class="bg-slate-900 p-6 text-white flex justify-between items-center">
+        <div>
+          <h2 class="text-xl font-bold flex items-center gap-2"><i class="fa-solid fa-sliders text-indigo-400"></i> Admin Control Panel</h2>
+          <p class="text-slate-400 text-xs">Ubah data produk, QRIS, kontak, & kunci Firebase</p>
+        </div>
+        <button onclick="closeAdminPanel()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          Tutup Panel
+        </button>
+      </div>
+
+      <form onsubmit="saveAdminSettings(event)" class="p-6 space-y-6">
+        
+        <!-- Section 1: Kunci Firebase Cloud Database -->
+        <div class="space-y-4 bg-amber-50/60 p-4 rounded-xl border border-amber-200">
+          <h3 class="text-sm font-bold text-amber-900 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-fire text-amber-600"></i> Konfigurasi Firebase Database (Opsional)
+          </h3>
+          <p class="text-xs text-amber-700">Paste kredensial Firebase dari Console Firebase Anda agar data terhubung ke Cloud secara resmi.</p>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">API Key</label>
+              <input type="text" id="cfgFbApiKey" placeholder="AIzaSy..." class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Auth Domain</label>
+              <input type="text" id="cfgFbAuthDomain" placeholder="proj.firebaseapp.com" class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Project ID</label>
+              <input type="text" id="cfgFbProjectId" placeholder="proj-id" class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">App ID</label>
+              <input type="text" id="cfgFbAppId" placeholder="1:1234:web:abcd" class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Produk & Harga -->
+        <div class="space-y-4">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider border-b pb-2 text-indigo-600 flex items-center gap-2">
+            <i class="fa-solid fa-box"></i> Pengaturan Produk & Harga
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Produk / Layanan</label>
+              <input type="text" id="cfgProductName" required class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Harga (Angka / Teks)</label>
+              <input type="text" id="cfgProductPrice" required placeholder="Rp 150.000" class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: QRIS & E-Wallet -->
+        <div class="space-y-4">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider border-b pb-2 text-indigo-600 flex items-center gap-2">
+            <i class="fa-solid fa-qrcode"></i> Metode Pembayaran
+          </h3>
+          <div class="space-y-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <label class="block text-xs font-semibold text-slate-700">Gambar QRIS (Upload atau URL)</label>
+            <div class="flex flex-col md:flex-row gap-3 items-center">
+              <input type="file" id="cfgQrisFile" accept="image/*" onchange="previewUploadQris(this)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+              <span class="text-xs text-slate-400 font-bold">ATAU</span>
+              <input type="url" id="cfgQrisUrl" placeholder="https://link-gambar-qris.com/qris.png" class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <span class="text-xs font-bold text-slate-700 block">GoPay</span>
+              <input type="text" id="cfgGopayNumber" placeholder="Nomor GoPay" class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+              <input type="text" id="cfgGopayName" placeholder="Atas Nama" class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <span class="text-xs font-bold text-slate-700 block">DANA</span>
+              <input type="text" id="cfgDanaNumber" placeholder="Nomor DANA" class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+              <input type="text" id="cfgDanaName" placeholder="Atas Nama" class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: WhatsApp & Telegram -->
+        <div class="space-y-4">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider border-b pb-2 text-indigo-600 flex items-center gap-2">
+            <i class="fa-solid fa-paper-plane"></i> Kontak Admin & Telegram Bot
+          </h3>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp Admin (Format 628xxx)</label>
+            <input type="text" id="cfgWaNumber" required placeholder="6281234567890" class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Bot Token Telegram</label>
+              <input type="text" id="cfgTelegramBotToken" placeholder="123456789:ABCdef..." class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Chat ID Telegram Admin</label>
+              <input type="text" id="cfgTelegramChatId" placeholder="987654321" class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+          </div>
+        </div>
+
+        <div class="flex gap-3 pt-2">
+          <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition text-sm">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Web
+          </button>
+          <button type="button" onclick="resetDefaultConfig()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-2.5 rounded-xl transition text-sm">
+            Reset Default
+          </button>
+        </div>
+      </form>
+    </div>
+
+  </main>
+
+  <!-- MODAL ADMIN LOGIN PIN -->
+  <div id="adminModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+    <div class="bg-white max-w-sm w-full rounded-2xl p-6 shadow-2xl border border-slate-100">
+      <div class="text-center mb-4">
+        <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-2 text-xl">
+          <i class="fa-solid fa-user-gear"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-800">Login Admin</h3>
+        <p class="text-xs text-slate-500">Masukkan Password Admin untuk Mengedit Web</p>
+      </div>
+
+      <form onsubmit="verifyAdminPass(event)" class="space-y-4">
+        <div>
+          <input type="password" id="adminPassInput" required placeholder="Password Admin (Default: admin123)" 
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-center font-bold tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none">
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeAdminModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-sm transition">
+            Batal
+          </button>
+          <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-md">
+            Masuk Admin
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // ⚙️ DEFAULT CONFIGURATION
+    // ============================================================
+    const DEFAULT_CONFIG = {
+      productName: "Langganan Member VIP",
+      productPrice: "Rp 150.000",
+      waNumber: "6281234567890",
+      telegramBotToken: "BOT_TOKEN_TELEGRAM_ANDA",
+      telegramChatId: "CHAT_ID_TELEGRAM_ANDA",
+      gopayNumber: "0812-3456-7890",
+      gopayName: "a.n Toko Saya",
+      danaNumber: "0812-3456-7890",
+      danaName: "a.n Toko Saya",
+      qrisImageUrl: "https://via.placeholder.com/250x250.png?text=QRIS+Toko+Saya",
+      fbApiKey: "",
+      fbAuthDomain: "",
+      fbProjectId: "",
+      fbAppId: ""
+    };
+
+    let config = {};
+    let currentUser = null;
+    let isFirebaseReady = false;
+    let selectedPaymentMethod = 'qris';
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadConfig();
+      initFirebase();
+    });
+
+    function loadConfig() {
+      const savedConfig = localStorage.getItem('siteConfig');
+      config = savedConfig ? JSON.parse(savedConfig) : { ...DEFAULT_CONFIG };
+      applyConfigToUI();
+    }
+
+    function applyConfigToUI() {
+      document.getElementById('displayProductName').innerText = config.productName || "Produk Digital";
+      document.getElementById('displayProductPrice').innerText = config.productPrice || "Rp 0";
+      document.getElementById('displayGopay').innerText = config.gopayNumber || "-";
+      document.getElementById('nameGopay').innerText = config.gopayName || "";
+      document.getElementById('displayDana').innerText = config.danaNumber || "-";
+      document.getElementById('nameDana').innerText = config.danaName || "";
+      document.getElementById('qrisImage').src = config.qrisImageUrl || "https://via.placeholder.com/250x250.png?text=No+QRIS";
+    }
+
+    // Inisialisasi Firebase Cloud
+    function initFirebase() {
+      const badge = document.getElementById('cloudStatusBadge');
+      if (config.fbApiKey && config.fbProjectId) {
+        try {
+          if (!firebase.apps.length) {
+            firebase.initializeApp({
+              apiKey: config.fbApiKey,
+              authDomain: config.fbAuthDomain,
+              projectId: config.fbProjectId,
+              appId: config.fbAppId
+            });
+          }
+          isFirebaseReady = true;
+          badge.className = "text-[10px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-full font-medium border border-emerald-200";
+          badge.innerHTML = `<i class="fa-solid fa-cloud text-[9px]"></i> Firebase Active`;
+
+          // Check Auth State dari Firebase
+          firebase.auth().onAuthStateChanged((user) => {
+            if (user) {
+              // Fetch user extra profile from Firestore
+              firebase.firestore().collection('users').doc(user.uid).get().then(doc => {
+                const data = doc.exists ? doc.data() : {};
+                currentUser = {
+                  uid: user.uid,
+                  email: user.email,
+                  name: data.name || user.email.split('@')[0],
+                  phone: data.phone || '-'
+                };
+                showDashboard();
+              });
+            } else {
+              currentUser = null;
+              showAuth();
+            }
+          });
+          return;
+        } catch (e) {
+          console.error("Firebase init failed:", e);
+        }
+      }
+
+      // Fallback Mode jika belum pasang Firebase Key
+      isFirebaseReady = false;
+      badge.className = "text-[10px] bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full font-medium border border-amber-200";
+      badge.innerHTML = `<i class="fa-solid fa-hard-drive text-[9px]"></i> Offline Mode (Local)`;
+      
+      const savedUser = localStorage.getItem('activeMember');
+      if (savedUser) {
+        currentUser = JSON.parse(savedUser);
+        showDashboard();
+      } else {
+        showAuth();
+      }
+    }
+
+    // Register Member
+    async function handleRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById('regName').value;
+      const phone = document.getElementById('regPhone').value;
+      const email = document.getElementById('regEmail').value.toLowerCase();
+      const password = document.getElementById('regPassword').value;
+
+      const btn = document.getElementById('btnRegSubmit');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mendaftarkan...`;
+
+      if (isFirebaseReady) {
+        try {
+          const res = await firebase.auth().createUserWithEmailAndPassword(email, password);
+          await firebase.firestore().collection('users').doc(res.user.uid).set({
+            name: name,
+            phone: phone,
+            email: email,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          alert("Pendaftaran Cloud Firebase Berhasil! Anda otomatis masuk.");
+        } catch (err) {
+          alert("Gagal Daftar Firebase: " + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `Buat Akun Member (Aman)`;
+        }
+      } else {
+        // Fallback Local Storage Mode
+        let users = JSON.parse(localStorage.getItem('memberUsers') || '[]');
+        if (users.find(u => u.email === email)) {
+          alert("Email ini sudah terdaftar!");
+          btn.disabled = false;
+          btn.innerHTML = `Buat Akun Member (Aman)`;
+          return;
+        }
+        users.push({ name, phone, email, password });
+        localStorage.setItem('memberUsers', JSON.stringify(users));
+        alert("Pendaftaran Berhasil (Offline Mode)! Silakan Login.");
+        switchAuthTab('login');
+        btn.disabled = false;
+        btn.innerHTML = `Buat Akun Member (Aman)`;
+      }
+    }
+
+    // Login Member
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.toLowerCase();
+      const password = document.getElementById('loginPassword').value;
+
+      const btn = document.getElementById('btnLoginSubmit');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Memeriksa...`;
+
+      if (isFirebaseReady) {
+        try {
+          await firebase.auth().signInWithEmailAndPassword(email, password);
+        } catch (err) {
+          alert("Login Firebase Gagal: Email atau Kata Sandi Salah!");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `Masuk Member`;
+        }
+      } else {
+        let users = JSON.parse(localStorage.getItem('memberUsers') || '[]');
+        const found = users.find(u => u.email === email && u.password === password);
+        if (found) {
+          currentUser = found;
+          localStorage.setItem('activeMember', JSON.stringify(found));
+          showDashboard();
+        } else {
+          alert("Email atau Kata Sandi Salah!");
+        }
+        btn.disabled = false;
+        btn.innerHTML = `Masuk Member`;
+      }
+    }
+
+    // Logout
+    function logout() {
+      if (isFirebaseReady) {
+        firebase.auth().signOut();
+      } else {
+        localStorage.removeItem('activeMember');
+        currentUser = null;
+        showAuth();
+      }
+    }
+
+    // UI Switches
+    function switchAuthTab(type) {
+      document.getElementById('tabLogin').className = type === 'login' ? "flex-1 py-3 text-center font-semibold text-indigo-600 border-b-2 border-indigo-600 transition" : "flex-1 py-3 text-center font-semibold text-slate-500 hover:text-slate-700 transition";
+      document.getElementById('tabRegister').className = type === 'register' ? "flex-1 py-3 text-center font-semibold text-indigo-600 border-b-2 border-indigo-600 transition" : "flex-1 py-3 text-center font-semibold text-slate-500 hover:text-slate-700 transition";
+      document.getElementById('formLogin').classList.toggle('hidden', type !== 'login');
+      document.getElementById('formRegister').classList.toggle('hidden', type !== 'register');
+    }
+
+    function showAuth() {
+      document.getElementById('authCard').classList.remove('hidden');
+      document.getElementById('paymentCard').classList.add('hidden');
+      document.getElementById('adminPanelCard').classList.add('hidden');
+      document.getElementById('navUserArea').innerHTML = `
+        <button onclick="openAdminModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-semibold transition flex items-center gap-1">
+          <i class="fa-solid fa-lock text-[11px]"></i> Admin
+        </button>`;
+    }
+
+    function showDashboard() {
+      document.getElementById('authCard').classList.add('hidden');
+      document.getElementById('adminPanelCard').classList.add('hidden');
+      document.getElementById('paymentCard').classList.remove('hidden');
+      document.getElementById('payBuyerName').innerText = currentUser.name;
+      document.getElementById('payBuyerPhone').innerText = currentUser.phone;
+
+      document.getElementById('navUserArea').innerHTML = `
+        <div class="text-right hidden sm:block">
+          <div class="text-xs font-bold text-slate-800">${currentUser.name}</div>
+          <div class="text-[11px] text-slate-500">${currentUser.email}</div>
+        </div>
+        <button onclick="openAdminModal()" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-1.5 rounded-lg font-semibold transition">
+          <i class="fa-solid fa-gear"></i> Admin
+        </button>
+        <button onclick="logout()" class="text-xs bg-red-50 hover:bg-red-100 text-red-600 px-3 py-1.5 rounded-lg font-semibold transition">
+          <i class="fa-solid fa-right-from-bracket"></i> Keluar
+        </button>`;
+    }
+
+    function openAdminModal() { document.getElementById('adminModal').classList.remove('hidden'); document.getElementById('adminPassInput').focus(); }
+    function closeAdminModal() { document.getElementById('adminModal').classList.add('hidden'); document.getElementById('adminPassInput').value = ''; }
+    
+    function verifyAdminPass(e) {
+      e.preventDefault();
+      if (document.getElementById('adminPassInput').value === 'admin123') {
+        closeAdminModal();
+        openAdminPanel();
+      } else {
+        alert("Password Admin Salah! (Default: admin123)");
+      }
+    }
+
+    function openAdminPanel() {
+      document.getElementById('cfgProductName').value = config.productName || '';
+      document.getElementById('cfgProductPrice').value = config.productPrice || '';
+      document.getElementById('cfgWaNumber').value = config.waNumber || '';
+      document.getElementById('cfgTelegramBotToken').value = config.telegramBotToken || '';
+      document.getElementById('cfgTelegramChatId').value = config.telegramChatId || '';
+      document.getElementById('cfgGopayNumber').value = config.gopayNumber || '';
+      document.getElementById('cfgGopayName').value = config.gopayName || '';
+      document.getElementById('cfgDanaNumber').value = config.danaNumber || '';
+      document.getElementById('cfgDanaName').value = config.danaName || '';
+      document.getElementById('cfgQrisUrl').value = config.qrisImageUrl || '';
+      
+      document.getElementById('cfgFbApiKey').value = config.fbApiKey || '';
+      document.getElementById('cfgFbAuthDomain').value = config.fbAuthDomain || '';
+      document.getElementById('cfgFbProjectId').value = config.fbProjectId || '';
+      document.getElementById('cfgFbAppId').value = config.fbAppId || '';
+
+      document.getElementById('authCard').classList.add('hidden');
+      document.getElementById('paymentCard').classList.add('hidden');
+      document.getElementById('adminPanelCard').classList.remove('hidden');
+    }
+
+    function closeAdminPanel() { currentUser ? showDashboard() : showAuth(); }
+
+    function previewUploadQris(input) {
+      if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = (e) => document.getElementById('cfgQrisUrl').value = e.target.result;
+        reader.readAsDataURL(input.files[0]);
+      }
+    }
+
+    function saveAdminSettings(e) {
+      e.preventDefault();
+      config.productName = document.getElementById('cfgProductName').value;
+      config.productPrice = document.getElementById('cfgProductPrice').value;
+      config.waNumber = document.getElementById('cfgWaNumber').value;
+      config.telegramBotToken = document.getElementById('cfgTelegramBotToken').value;
+      config.telegramChatId = document.getElementById('cfgTelegramChatId').value;
+      config.gopayNumber = document.getElementById('cfgGopayNumber').value;
+      config.gopayName = document.getElementById('cfgGopayName').value;
+      config.danaNumber = document.getElementById('cfgDanaNumber').value;
+      config.danaName = document.getElementById('cfgDanaName').value;
+      config.qrisImageUrl = document.getElementById('cfgQrisUrl').value;
+
+      config.fbApiKey = document.getElementById('cfgFbApiKey').value;
+      config.fbAuthDomain = document.getElementById('cfgFbAuthDomain').value;
+      config.fbProjectId = document.getElementById('cfgFbProjectId').value;
+      config.fbAppId = document.getElementById('cfgFbAppId').value;
+
+      localStorage.setItem('siteConfig', JSON.stringify(config));
+      applyConfigToUI();
+      initFirebase();
+      alert("Pengaturan Berhasil Disimpan!");
+      closeAdminPanel();
+    }
+
+    function resetDefaultConfig() {
+      if (confirm("Reset pengaturan ke awal?")) {
+        config = { ...DEFAULT_CONFIG };
+        localStorage.removeItem('siteConfig');
+        applyConfigToUI();
+        initFirebase();
+        alert("Sudah di-reset.");
+      }
+    }
+
+    function selectPayment(method) {
+      selectedPaymentMethod = method;
+      document.querySelectorAll('.payment-option').forEach(btn => {
+        btn.classList.remove('border-indigo-600', 'bg-indigo-50/50');
+        btn.classList.add('border-slate-200');
+        btn.querySelector('i').className = 'fa-solid text-xl text-slate-500 ' + btn.querySelector('i').className.split(' ').pop();
+      });
+      document.getElementById('info-qris').classList.add('hidden');
+      document.getElementById('info-gopay').classList.add('hidden');
+      document.getElementById('info-dana').classList.add('hidden');
+
+      const activeBtn = document.getElementById(`btn-${method}`);
+      activeBtn.classList.remove('border-slate-200');
+      activeBtn.classList.add('border-indigo-600', 'bg-indigo-50/50');
+      activeBtn.querySelector('i').classList.remove('text-slate-500');
+      activeBtn.querySelector('i').classList.add('text-indigo-600');
+      document.getElementById(`info-${method}`).classList.remove('hidden');
+    }
+
+    async function handlePayment(e) {
+      e.preventDefault();
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim Bukti...`;
+
+      const note = document.getElementById('buyerNote').value || '-';
+      const fileInput = document.getElementById('transferProof');
+      const file = fileInput.files[0];
+
+      if (file && file.size > 2 * 1024 * 1024) {
+        alert("Ukuran file bukti transfer terlalu besar! Maksimal 2MB.");
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Konfirmasi Pembayaran`;
+        return;
+      }
+
+      const captionText = 
+`🔔 *KONFIRMASI PEMBAYARAN BARU*
+━━━━━━━━━━━━━━━━━━
+🛍️ *Produk:* ${config.productName}
+💰 *Harga:* ${config.productPrice}
+👤 *Nama:* ${currentUser.name}
+📱 *No. HP:* ${currentUser.phone}
+📧 *Email:* ${currentUser.email}
+💳 *Metode:* ${selectedPaymentMethod.toUpperCase()}
+📝 *Catatan:* ${note}
+━━━━━━━━━━━━━━━━━━`;
+
+      try {
+        if (config.telegramBotToken && config.telegramBotToken !== "BOT_TOKEN_TELEGRAM_ANDA") {
+          const formData = new FormData();
+          formData.append('chat_id', config.telegramChatId);
+          formData.append('photo', file);
+          formData.append('caption', captionText);
+          formData.append('parse_mode', 'Markdown');
+
+          await fetch(`https://api.telegram.org/bot${config.telegramBotToken}/sendPhoto`, { method: 'POST', body: formData });
+        }
+
+        const waText = encodeURIComponent(
+          `Halo Admin, saya member *${currentUser.name}* (${currentUser.phone}) telah membayar:\n` +
+          `*${config.productName}* (${config.productPrice})\n\n` +
+          `*Metode:* ${selectedPaymentMethod.toUpperCase()}\n` +
+          `*Catatan:* ${note}\n\n` +
+          `Bukti transfer sudah saya upload & dikirimkan.`
+        );
+
+        alert("Konfirmasi Berhasil! Dialihkan ke WhatsApp Admin...");
+        window.open(`https://wa.me/${config.waNumber}?text=${waText}`, '_blank');
+      } catch (err) {
+        console.error(err);
+        alert("Gagal terhubung ke Telegram. Dialihkan ke WhatsApp Admin...");
+        const waText = encodeURIComponent(`Halo Admin, konfirmasi bayar dari ${currentUser.name}`);
+        window.open(`https://wa.me/${config.waNumber}?text=${waText}`, '_blank');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Konfirmasi Pembayaran`;
+      }
+    }
+  </script>
+</body>
+</html>
